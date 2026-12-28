@@ -59,5 +59,36 @@ js = js.replace(needle, '  drawScene();drawFlightVisual();\n  if(f.done)', 1)
 needle = 'setupCanvas();drawScene();drawChart();updateWeights();'
 if needle not in js: raise SystemExit("startup anchor missing")
 js = js.replace(needle, 'setupCanvas();setupFlightVisual();drawScene();drawFlightVisual();drawChart();updateWeights();', 1)
+# Switch to a live 3D rendering of the evolved aircraft.
+js = js.replace(
+ 'style.textContent="#scene{display:none!important} .scene-wrap:after{display:none!important} .scene-overlay{z-index:3} #flightVisual{display:block!important;visibility:visible!important;opacity:1!important}"',
+ 'style.textContent="#scene{display:block!important;visibility:visible!important;opacity:1!important} .scene-wrap:after{display:none!important} .scene-overlay{z-index:3} #flightVisual{display:none!important}"'
+)
+old='gl.useProgram(drawScene.program);const d=best?best.design:defaults(),scale=flight?clamp(1+flight.y/6000,.8,2.2):1;'
+new='gl.useProgram(drawScene.program);const d=flight?flight.d:(best?best.design:defaults()),altitude=flight?clamp(flight.y/1200,0,6):0,pitchAngle=flight?flight.pitch:0;'
+if old not in js: raise SystemExit('design selection anchor missing')
+js=js.replace(old,new,1)
+old='function tri(a,b,c,color){[...a,...b,...c].forEach(v=>vertices.push(v));for(let i=0;i<3;i++)colors.push(...color)}'
+new='''function transformPlanePoint(p){const c=Math.cos(pitchAngle),s=Math.sin(pitchAngle);return [p[0]*c-p[1]*s,p[0]*s+p[1]*c+altitude,p[2]]}
+ function tri(a,b,c,color){[...transformPlanePoint(a),...transformPlanePoint(b),...transformPlanePoint(c)].forEach(v=>vertices.push(v));for(let i=0;i<3;i++)colors.push(...color)}
+ function worldQuad(a,b,c,d0,color){[...a,...b,...c,...a,...c,...d0].forEach(v=>vertices.push(v));for(let i=0;i<6;i++)colors.push(...color)}'''
+if old not in js: raise SystemExit('triangle helper anchor missing')
+js=js.replace(old,new,1)
+needle=' // main wing with taper\n'
+runway=''' // 3D runway approaches the plane as the aircraft travels.
+ const runwayX=flight?clamp((5400-flight.x)/500,-8,28):8;
+ worldQuad([runwayX,0,-3],[runwayX+18,0,-3],[runwayX+18,0,3],[runwayX,0,3],[.18,.22,.25]);
+ for(let rx=runwayX+1;rx<runwayX+18;rx+=3)worldQuad([rx,.012,-.08],[rx+1.2,.012,-.08],[rx+1.2,.012,.08],[rx,.012,.08],[.88,.88,.78]);
+'''
+if needle not in js: raise SystemExit('wing anchor missing')
+js=js.replace(needle,runway+needle,1)
+old='const view=(yaw,pitch,dist)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let eye=[cy*cp*dist,sp*dist,sy*cp*dist];let z=eye.map(v=>v/Math.hypot(...eye)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
+new='const view=(yaw,pitch,dist,centerY=0)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let rel=[cy*cp*dist,sp*dist,sy*cp*dist],z=rel.map(v=>v/Math.hypot(...rel)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],eye=[rel[0],centerY+rel[1],rel[2]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
+if old not in js: throw new Error('camera function anchor missing')
+js=js.replace(old,new,1)
+js=js.replace('v=view(orbit.yaw,orbit.pitch,11/orbit.zoom),mvp=mat(proj,v)','v=view(orbit.yaw,orbit.pitch,11/orbit.zoom,altitude),mvp=mat(proj,v)',1)
+js=js.replace('drawGrid(gl,drawScene.program,pLoc,cLoc,mat,proj,v);','drawGrid(gl,drawScene.program,pLoc,cLoc,mat,proj,v,0);',1)
+js=js.replace('function drawGrid(gl,program,pLoc,cLoc,mat,proj,v){','function drawGrid(gl,program,pLoc,cLoc,mat,proj,v,groundY=0){',1)
+js=js.replace('verts.push(-12,-1.8,i,12,-1.8,i,i,-1.8,-12,i,-1.8,12)','verts.push(-12,groundY,i,12,groundY,i,i,groundY,-12,i,groundY,12)',1)
 js_path.write_text(js)
 print("Added live side-view aircraft flight visualization.")
