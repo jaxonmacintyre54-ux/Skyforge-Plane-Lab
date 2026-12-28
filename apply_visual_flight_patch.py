@@ -59,14 +59,14 @@ new='gl.useProgram(drawScene.program);const d=flight?flight.d:(best?best.design:
 if old not in js: raise SystemExit('design selection anchor missing')
 js=js.replace(old,new,1)
 old='function tri(a,b,c,color){[...a,...b,...c].forEach(v=>vertices.push(v));for(let i=0;i<3;i++)colors.push(...color)}'
-new='''function transformPlanePoint(p){const c=Math.cos(pitchAngle),s=Math.sin(pitchAngle);return [p[0]*c-p[1]*s,p[0]*s+p[1]*c+altitude,p[2]]}
+new='''function transformPlanePoint(p){const c=Math.cos(pitchAngle),s=Math.sin(pitchAngle);return [p[0]*c-p[1]*s+(flight?flight.x/500:0),p[0]*s+p[1]*c+altitude,p[2]]}
  function tri(a,b,c,color){[...transformPlanePoint(a),...transformPlanePoint(b),...transformPlanePoint(c)].forEach(v=>vertices.push(v));for(let i=0;i<3;i++)colors.push(...color)}
  function worldQuad(a,b,c,d0,color){[...a,...b,...c,...a,...c,...d0].forEach(v=>vertices.push(v));for(let i=0;i<6;i++)colors.push(...color)}'''
 if old not in js: raise SystemExit('triangle helper anchor missing')
 js=js.replace(old,new,1)
 needle=' // main wing with taper\n'
 runway=''' // 3D runway approaches the plane as the aircraft travels.
- const runwayX=flight?clamp((5400-flight.x)/500,-8,28):8;
+ const runwayX=10.8;
  worldQuad([runwayX,0,-3],[runwayX+18,0,-3],[runwayX+18,0,3],[runwayX,0,3],[.18,.22,.25]);
  for(let rx=runwayX+1;rx<runwayX+18;rx+=3)worldQuad([rx,.012,-.08],[rx+1.2,.012,-.08],[rx+1.2,.012,.08],[rx,.012,.08],[.88,.88,.78]);
 '''
@@ -77,23 +77,23 @@ js=js.replace(needle,runway+needle,1)
 marker = ' // main wing with taper\n'
 scenery = r'''
  // Rolling 3D terrain surrounding the runway.
- const terrainShift=flight?flight.x*.012:0;
+ const terrainShift=0;
  for(let side of [-1,1]){
   for(let i=0;i<8;i++){
-   const x=-11+i*3.2-terrainShift%3.2,z=side*(3.1+i%3*.55),h=1.0+(i%4)*.55;
+   const x=-15+i*3.2,z=side*(3.1+i%3*.55),h=1.0+(i%4)*.55;
    worldQuad([x,0,z],[x+4,0,z],[x+4,h,z+side*2],[x,h,z+side*2],[.20+(i%2)*.035,.34+(i%3)*.025,.20]);
    worldQuad([x,0,z],[x,h,z+side*2],[x+4,h,z+side*2],[x+4,0,z],[.24,.39,.23]);
   }
  }
  // Distant layered hills create a 3D horizon.
  for(let i=0;i<9;i++){
-  const x=-13+i*3.2-(flight?flight.x*.004:0),z=(i%2?-1:1)*7,y=1.1+(i%4)*.55;
+  const x=-13+i*3.2,z=(i%2?-1:1)*7,y=1.1+(i%4)*.55;
   worldQuad([x,0,z],[x+5,0,z],[x+3,y,z],[x+1,y+.45,z],[.20,.32,.30]);
   worldQuad([x+1,y+.45,z],[x+3,y,z],[x+5,0,z],[x+5,0,z+1],[.27,.39,.34]);
  }
  // Puffy low-poly clouds, built from multiple 3D facets.
  for(let i=0;i<7;i++){
-  const cx=-10+i*3.3-(flight?flight.x*.006:0),cy=(flight?clamp(flight.y/1200,0,6):0)+3.8+(i%3)*.8,cz=(i%2?-1:1)*(3.8+(i%3)*.8);
+  const cx=-10+i*3.3,cy=(flight?clamp(flight.y/1200,0,6):0)+3.8+(i%3)*.8,cz=(i%2?-1:1)*(3.8+(i%3)*.8);
   const puff=(x,y,z,r)=>{
    const top=[x,y+r,z],bottom=[x,y-r,z],front=[x,y,z+r],back=[x,y,z-r],left=[x-r,y,z],right=[x+r,y,z];
    worldQuad(top,left,front,right,[.78,.88,.91]);worldQuad(top,right,back,left,[.68,.80,.85]);
@@ -116,7 +116,7 @@ scenery = r'''
  tri([.38,.135,-.09],[.94,.105,-.08],[.83,.25,0],[.20,.55,.70]);
  tri([.38,.135,.09],[.83,.25,0],[.94,.105,.08],[.30,.68,.80]);
  const halfSpan=Math.max(1.4,Math.min(4.2,(d.span||8)*.22));
- const wingFront=-.48,wingBack=.12,wingTop=.035,wingBottom=-.075;
+ const wingFront=-.48,wingBack=.12,wingTop=.13,wingBottom=-.13;
  for(let side of [-1,1]){
   const z0=0,z1=side*halfSpan;
   tri([wingFront,wingTop,z0],[wingBack,wingTop,z0],[wingBack,wingTop*.65,z1],[.66,.75,.80]);
@@ -130,10 +130,10 @@ scenery = r'''
 if marker not in js: raise SystemExit("main wing marker missing in game source")
 js=js.replace(marker,scenery+marker,1);
 old='const view=(yaw,pitch,dist)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let eye=[cy*cp*dist,sp*dist,sy*cp*dist];let z=eye.map(v=>v/Math.hypot(...eye)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
-new='const view=(yaw,pitch,dist,centerY=0)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let rel=[cy*cp*dist,sp*dist,sy*cp*dist],z=rel.map(v=>v/Math.hypot(...rel)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],eye=[rel[0],centerY+rel[1],rel[2]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
+new='const view=(yaw,pitch,dist,centerY=0,centerX=0)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let rel=[cy*cp*dist,sp*dist,sy*cp*dist],z=rel.map(v=>v/Math.hypot(...rel)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],eye=[centerX+rel[0],centerY+rel[1],rel[2]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
 if old not in js: raise SystemExit('camera function anchor missing')
 js=js.replace(old,new,1)
-js=js.replace('v=view(orbit.yaw,orbit.pitch,11/orbit.zoom),mvp=mat(proj,v)','v=view(orbit.yaw,orbit.pitch,11/orbit.zoom,altitude),mvp=mat(proj,v)',1)
+js=js.replace('v=view(orbit.yaw,orbit.pitch,11/orbit.zoom),mvp=mat(proj,v)','v=view(orbit.yaw,orbit.pitch,11/orbit.zoom,altitude,flight?flight.x/500:0),mvp=mat(proj,v)',1)
 js=js.replace('drawGrid(gl,drawScene.program,pLoc,cLoc,mat,proj,v);','drawGrid(gl,drawScene.program,pLoc,cLoc,mat,proj,v,0);',1)
 js=js.replace('function drawGrid(gl,program,pLoc,cLoc,mat,proj,v){','function drawGrid(gl,program,pLoc,cLoc,mat,proj,v,groundY=0){',1)
 js=js.replace('verts.push(-12,-1.8,i,12,-1.8,i,i,-1.8,-12,i,-1.8,12)','verts.push(-12,groundY,i,12,groundY,i,i,groundY,-12,i,groundY,12)',1)
