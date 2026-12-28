@@ -90,20 +90,20 @@ scenery = r'''
  const terrainShift=flight?flight.x*.012:0;
  for(let side of [-1,1]){
   for(let i=0;i<8;i++){
-   const x=-10+i*4-terrainShift%4,z=side*(5+i%3*1.4),h=.25+(i%4)*.22;
+   const x=-11+i*3.2-terrainShift%3.2,z=side*(3.1+i%3*.55),h=1.0+(i%4)*.55;
    worldQuad([x,0,z],[x+4,0,z],[x+4,h,z+side*2],[x,h,z+side*2],[.20+(i%2)*.035,.34+(i%3)*.025,.20]);
    worldQuad([x,0,z],[x,h,z+side*2],[x+4,h,z+side*2],[x+4,0,z],[.24,.39,.23]);
   }
  }
  // Distant layered hills create a 3D horizon.
  for(let i=0;i<9;i++){
-  const x=-15+i*4-(flight?flight.x*.004:0),z=(i%2?-1:1)*18,y=.4+(i%4)*.35;
+  const x=-13+i*3.2-(flight?flight.x*.004:0),z=(i%2?-1:1)*7,y=1.1+(i%4)*.55;
   worldQuad([x,0,z],[x+5,0,z],[x+3,y,z],[x+1,y+.45,z],[.20,.32,.30]);
   worldQuad([x+1,y+.45,z],[x+3,y,z],[x+5,0,z],[x+5,0,z+1],[.27,.39,.34]);
  }
  // Puffy low-poly clouds, built from multiple 3D facets.
  for(let i=0;i<7;i++){
-  const cx=-12+i*4.3-(flight?flight.x*.006:0),cy=4.1+(i%3)*1.15,cz=(i%2?-1:1)*(7+(i%3)*2);
+  const cx=-10+i*3.3-(flight?flight.x*.006:0),cy=(flight?clamp(flight.y/1200,0,6):0)+3.8+(i%3)*.8,cz=(i%2?-1:1)*(3.8+(i%3)*.8);
   const puff=(x,y,z,r)=>{
    const top=[x,y+r,z],bottom=[x,y-r,z],front=[x,y,z+r],back=[x,y,z-r],left=[x-r,y,z],right=[x+r,y,z];
    worldQuad(top,left,front,right,[.78,.88,.91]);worldQuad(top,right,back,left,[.68,.80,.85]);
