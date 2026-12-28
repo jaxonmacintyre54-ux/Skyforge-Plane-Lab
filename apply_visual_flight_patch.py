@@ -82,6 +82,63 @@ runway=''' // 3D runway approaches the plane as the aircraft travels.
 '''
 if needle not in js: raise SystemExit('wing anchor missing')
 js=js.replace(needle,runway+needle,1)
+
+# Add solid 3D aircraft volume plus a low-poly world around the flight path.
+const marker = ' // main wing with taper\\n';
+const scenery = ` // Rolling 3D terrain surrounding the runway.
+ const terrainShift=flight?flight.x*.012:0;
+ for(let side of [-1,1]){
+  for(let i=0;i<8;i++){
+   const x=-10+i*4-terrainShift%4,z=side*(5+i%3*1.4),h=.25+(i%4)*.22;
+   worldQuad([x,0,z],[x+4,0,z],[x+4,h,z+side*2],[x,h,z+side*2],[.20+(i%2)*.035,.34+(i%3)*.025,.20]);
+   worldQuad([x,0,z],[x,h,z+side*2],[x+4,h,z+side*2],[x+4,0,z],[.24,.39,.23]);
+  }
+ }
+ // Distant layered hills give the camera a real horizon and depth.
+ for(let i=0;i<9;i++){
+  const x=-15+i*4-(flight?flight.x*.004:0),z=sideSign(i)*18,y=.4+(i%4)*.35;
+  worldQuad([x,0,z],[x+5,0,z],[x+3,y,z],[x+1,y+.45,z],[.20,.32,.30]);
+  worldQuad([x+1,y+.45,z],[x+3,y,z],[x+5,0,z],[x+5,0,z+1],[.27,.39,.34]);
+ }
+ // Puffy low-poly clouds, built from multiple 3D facets.
+ for(let i=0;i<7;i++){
+  const cx=-12+i*4.3-(flight?flight.x*.006:0),cy=4.1+(i%3)*1.15,cz=(i%2? -1:1)*(7+(i%3)*2);
+  const puff=(x,y,z,r)=>{
+   const top=[x,y+r,z],bottom=[x,y-r,z],front=[x,y,z+r],back=[x,y,z-r],left=[x-r,y,z],right=[x+r,y,z];
+   const white=[.78,.88,.91];
+   worldQuad(top,left,front,right,white);worldQuad(top,right,back,left,[.68,.80,.85]);
+   worldQuad(bottom,front,left,back,[.63,.76,.81]);worldQuad(bottom,right,front,back,[.73,.84,.88]);
+  };
+  puff(cx,cy,cz,1.0);puff(cx+1.05,cy+.18,cz,.78);puff(cx-.9,cy+.08,cz,.72);
+ }
+ // A rounded, tapered fuselage with visible side, top and underside faces.
+ const bodyRings=[[-1.85,.025],[-1.45,.105],[.85,.14],[1.45,.085],[1.72,.018]];
+ for(let k=0;k<bodyRings.length-1;k++){
+  const [xa,ra]=bodyRings[k],[xb,rb]=bodyRings[k+1],N=8;
+  for(let j=0;j<N;j++){
+   const a=j*Math.PI*2/N,b=(j+1)*Math.PI*2/N;
+   const p1=[xa,Math.cos(a)*ra,Math.sin(a)*ra],p2=[xa,Math.cos(b)*ra,Math.sin(b)*ra];
+   const p3=[xb,Math.cos(b)*rb,Math.sin(b)*rb],p4=[xb,Math.cos(a)*rb,Math.sin(a)*rb];
+   tri(p1,p2,p3,[.58,.68,.74]);tri(p1,p3,p4,[.72,.80,.84]);
+  }
+ }
+ // Raised cockpit canopy and a thicker, cambered wing core.
+ tri([.38,.135,-.09],[.94,.105,-.08],[.83,.25,0],[.20,.55,.70]);
+ tri([.38,.135,.09],[.83,.25,0],[.94,.105,.08],[.30,.68,.80]);
+ const halfSpan=Math.max(1.4,Math.min(4.2,(d.span||8)*.22));
+ const wingFront=-.48,wingBack=.12,wingTop=.035,wingBottom=-.075;
+ for(let side of [-1,1]){
+  const z0=0,z1=side*halfSpan;
+  tri([wingFront,wingTop,z0],[wingBack,wingTop,z0],[wingBack,wingTop*.65,z1],[.66,.75,.80]);
+  tri([wingFront,wingTop,z0],[wingBack,wingTop*.65,z1],[wingFront-.08,wingTop*.7,z1],[.77,.84,.88]);
+  tri([wingFront,wingBottom,z0],[wingBack,wingBottom,z1],[wingBack,wingBottom,z0],[.32,.42,.49]);
+  tri([wingFront,wingBottom,z0],[wingFront-.08,wingBottom,z1],[wingBack,wingBottom,z1],[.43,.54,.61]);
+  tri([wingFront,wingTop,z0],[wingFront-.08,wingTop*.7,z1],[wingFront-.08,wingBottom,z1],[.50,.61,.68]);
+  tri([wingBack,wingTop,z0],[wingBack,wingBottom,z0],[wingBack,wingBottom,z1],[.38,.49,.56]);
+ }
+`;
+if (!js.includes(marker)) throw new Error("main wing marker missing in game source");
+js=js.replace(marker,scenery+marker,1);
 old='const view=(yaw,pitch,dist)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let eye=[cy*cp*dist,sp*dist,sy*cp*dist];let z=eye.map(v=>v/Math.hypot(...eye)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
 new='const view=(yaw,pitch,dist,centerY=0)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let rel=[cy*cp*dist,sp*dist,sy*cp*dist],z=rel.map(v=>v/Math.hypot(...rel)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],eye=[rel[0],centerY+rel[1],rel[2]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
 if old not in js: raise SystemExit('camera function anchor missing')
