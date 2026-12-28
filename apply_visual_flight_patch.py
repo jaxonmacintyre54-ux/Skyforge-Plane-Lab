@@ -84,7 +84,7 @@ if needle not in js: raise SystemExit('wing anchor missing')
 js=js.replace(needle,runway+needle,1)
 old='const view=(yaw,pitch,dist)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let eye=[cy*cp*dist,sp*dist,sy*cp*dist];let z=eye.map(v=>v/Math.hypot(...eye)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
 new='const view=(yaw,pitch,dist,centerY=0)=>{let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let rel=[cy*cp*dist,sp*dist,sy*cp*dist],z=rel.map(v=>v/Math.hypot(...rel)),x=[z[2],0,-z[0]],xl=Math.hypot(...x);x=x.map(v=>v/xl);let y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],eye=[rel[0],centerY+rel[1],rel[2]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),-(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),-(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]),1])};'
-if old not in js: throw new Error('camera function anchor missing')
+if old not in js: raise SystemExit('camera function anchor missing')
 js=js.replace(old,new,1)
 js=js.replace('v=view(orbit.yaw,orbit.pitch,11/orbit.zoom),mvp=mat(proj,v)','v=view(orbit.yaw,orbit.pitch,11/orbit.zoom,altitude),mvp=mat(proj,v)',1)
 js=js.replace('drawGrid(gl,drawScene.program,pLoc,cLoc,mat,proj,v);','drawGrid(gl,drawScene.program,pLoc,cLoc,mat,proj,v,0);',1)
