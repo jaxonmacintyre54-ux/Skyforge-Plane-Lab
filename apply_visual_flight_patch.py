@@ -10,10 +10,11 @@ if 'function drawFlightVisual()' not in js:
     visual = r'''let flightVisualCanvas=null,flightVisualCtx=null,flightVisualTick=0;
 function setupFlightVisual(){
  const wrap=$("scene").parentElement;
+ wrap.style.position="relative";wrap.style.isolation="isolate";
  flightVisualCanvas=document.createElement("canvas");flightVisualCanvas.id="flightVisual";
- flightVisualCanvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none";
+ flightVisualCanvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;pointer-events:none";
  wrap.appendChild(flightVisualCanvas);flightVisualCtx=flightVisualCanvas.getContext("2d");
- const style=document.createElement("style");style.textContent="#scene{opacity:0} .scene-overlay{z-index:3} #flightVisual{display:block}";document.head.appendChild(style);
+ const style=document.createElement("style");style.textContent="#scene{display:none!important} .scene-wrap:after{display:none!important} .scene-overlay{z-index:3} #flightVisual{display:block!important;visibility:visible!important;opacity:1!important}";document.head.appendChild(style);
  drawFlightVisual();
 }
 function drawFlightVisual(){
