@@ -12,9 +12,9 @@ function setupFlightVisual(){
  const wrap=$("scene").parentElement;
  wrap.style.position="relative";wrap.style.isolation="isolate";
  flightVisualCanvas=document.createElement("canvas");flightVisualCanvas.id="flightVisual";
- flightVisualCanvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;pointer-events:none";
+ flightVisualCanvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;pointer-events:none";
  wrap.appendChild(flightVisualCanvas);flightVisualCtx=flightVisualCanvas.getContext("2d");
- const style=document.createElement("style");style.textContent="#scene{display:none!important} .scene-wrap:after{display:none!important} .scene-overlay{z-index:3} #flightVisual{display:block!important;visibility:visible!important;opacity:1!important}";document.head.appendChild(style);
+ const style=document.createElement("style");style.textContent="#scene{display:block!important;visibility:visible!important;opacity:1!important;position:relative;z-index:2} .scene-wrap:after{display:none!important} .scene-overlay{z-index:3} #flightVisual{display:block!important;visibility:visible!important;opacity:1!important;z-index:1!important}";document.head.appendChild(style);
  drawFlightVisual();
 }
 function drawFlightVisual(){
@@ -23,8 +23,8 @@ function drawFlightVisual(){
  const dpr=Math.min(2,window.devicePixelRatio||1);if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const f=flight,alt=f?Math.max(0,f.y):80,ground=h*.79,planeX=w*.31,planeY=ground-18-Math.min(alt,6500)*.045,pitch=f?f.pitch:0;
- const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,"#07182b");sky.addColorStop(.62,"#34708d");sky.addColorStop(1,"#b4d4d8");ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
- const sun=ctx.createRadialGradient(w*.78,h*.2,2,w*.78,h*.2,Math.min(w,h)*.23);sun.addColorStop(0,"#fff4cf88");sun.addColorStop(1,"#fff4cf00");ctx.fillStyle=sun;ctx.fillRect(0,0,w,h);
+ // Transparent overlay: preserve the underlying WebGL aircraft and sky.
+ // Lighting remains provided by the WebGL scene.
  const travel=f?f.x:0;for(let layer=0;layer<2;layer++){
   ctx.fillStyle=layer?"#d7e8ed55":"#e9f4f455";
   for(let i=0;i<7;i++){let x=((i*173-travel*(layer?.014:.028))%(w+220)+w+220)%(w+220)-100,y=h*(.16+layer*.17)+(i%3)*13,r=17+(i%4)*9;ctx.beginPath();ctx.ellipse(x,y,r*1.7,r*.55,0,0,Math.PI*2);ctx.ellipse(x-r*.7,y+3,r,r*.65,0,0,Math.PI*2);ctx.ellipse(x+r*.65,y+2,r*1.05,r*.7,0,0,Math.PI*2);ctx.fill();}
@@ -39,14 +39,7 @@ function drawFlightVisual(){
    if(rx<w*.9&&rEnd>0){ctx.fillStyle="#fff";ctx.fillRect(rx+2,ry-7,3,8);ctx.fillRect(rx+10,ry-7,3,8)}
   }
  }
- ctx.save();ctx.translate(planeX,clamp(planeY,20,ground-8));ctx.rotate(-pitch);
- ctx.shadowColor="#07131d";ctx.shadowBlur=12;ctx.fillStyle="#dce9ef";ctx.strokeStyle="#102b40";ctx.lineWidth=1.4;
- ctx.beginPath();ctx.moveTo(-39,0);ctx.lineTo(-22,-4);ctx.lineTo(19,-3);ctx.lineTo(39,0);ctx.lineTo(20,4);ctx.lineTo(-24,4);ctx.closePath();ctx.fill();ctx.stroke();
- ctx.fillStyle="#6fc9df";ctx.beginPath();ctx.moveTo(-5,-3);ctx.lineTo(4,-13);ctx.lineTo(12,-13);ctx.lineTo(8,-3);ctx.closePath();ctx.fill();
- ctx.fillStyle="#4b8ca6";ctx.beginPath();ctx.moveTo(-23,-2);ctx.lineTo(-9,-20);ctx.lineTo(1,-20);ctx.lineTo(-4,-2);ctx.closePath();ctx.fill();
- ctx.beginPath();ctx.moveTo(-24,2);ctx.lineTo(-9,15);ctx.lineTo(1,15);ctx.lineTo(-4,2);ctx.closePath();ctx.fill();
- ctx.fillStyle="#a8d9e6";ctx.beginPath();ctx.moveTo(8,-2);ctx.lineTo(22,-7);ctx.lineTo(31,-6);ctx.lineTo(20,0);ctx.closePath();ctx.fill();ctx.restore();
- ctx.fillStyle="#061421aa";ctx.fillRect(12,h-35,Math.min(w-24,230),23);ctx.fillStyle="#bceaf1";ctx.font="10px monospace";
+ // Aircraft is rendered by the WebGL scene above this transparent scenery layer.\n ctx.fillStyle="#061421aa";ctx.fillRect(12,h-35,Math.min(w-24,230),23);ctx.fillStyle="#bceaf1";ctx.font="10px monospace";
  const phase=!f?"READY · AIRCRAFT ON STANDBY":f.done?(f.landingStatus||"FLIGHT COMPLETE"):f.x>=2500?"FINAL APPROACH · LANDING":"AIRBORNE · AUTONOMOUS PILOT";ctx.fillText(phase,20,h-20);
 }
 '''
@@ -60,10 +53,7 @@ needle = 'setupCanvas();drawScene();drawChart();updateWeights();'
 if needle not in js: raise SystemExit("startup anchor missing")
 js = js.replace(needle, 'setupCanvas();setupFlightVisual();drawScene();drawFlightVisual();drawChart();updateWeights();', 1)
 # Switch to a live 3D rendering of the evolved aircraft.
-js = js.replace(
- 'style.textContent="#scene{display:none!important} .scene-wrap:after{display:none!important} .scene-overlay{z-index:3} #flightVisual{display:block!important;visibility:visible!important;opacity:1!important}"',
- 'style.textContent="#scene{display:block!important;visibility:visible!important;opacity:1!important} .scene-wrap:after{display:none!important} .scene-overlay{z-index:3} #flightVisual{display:none!important}"'
-)
+# Keep WebGL aircraft visible above a transparent scenery overlay.
 old='gl.useProgram(drawScene.program);const d=best?best.design:defaults(),scale=flight?clamp(1+flight.y/6000,.8,2.2):1;'
 new='gl.useProgram(drawScene.program);const d=flight?flight.d:(best?best.design:defaults()),altitude=flight?clamp(flight.y/1200,0,6):0,pitchAngle=flight?flight.pitch:0;'
 if old not in js: raise SystemExit('design selection anchor missing')
