@@ -25,6 +25,7 @@ jobs:
           mkdir -p site
           unzip -q skyforge_plane_lab.zip -d extracted
           test -f extracted/skyforge_plane_lab/index.html
+          python apply_landing_patch.py extracted/skyforge_plane_lab/src/main.js
           cp -R extracted/skyforge_plane_lab/. site/
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
